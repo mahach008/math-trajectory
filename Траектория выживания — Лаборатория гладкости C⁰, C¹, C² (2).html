@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Траектория выживания: зачем нужны 1-я и 2-я производные</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #11192c;
+      --panel: #0d1424;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --violet: #8b5cf6;
+      --rose: #f43f5e;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.1), transparent 40%),
+        radial-gradient(circle at 88% 8%, rgba(16, 185, 129, 0.08), transparent 36%),
+        linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+      display: flex;
+      flex-direction: column;
+    }
+    .mono { font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace; }
+    .container { width: 100%; max-width: 1320px; margin: 0 auto; padding: 14px; }
+    @media (min-width: 640px) { .container { padding: 20px; } }
+    .hidden { display: none !important; }
+
+    /* Cards & Layout */
+    .card {
+      background: rgba(17, 25, 44, 0.92);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    .subcard {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .stack { display: flex; flex-direction: column; gap: 16px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .sim-layout { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 768px) {
+      .grid-2 { grid-template-columns: repeat(2, 1fr); }
+      .grid-3 { grid-template-columns: repeat(3, 1fr); }
+      .grid-4 { grid-template-columns: repeat(4, 1fr); }
+    }
+    @media (min-width: 1024px) {
+      .sim-layout { grid-template-columns: 1.55fr 1fr; align-items: start; }
+    }
+
+    /* Header & Tabs */
+    header .card { padding: 14px 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 46px; height: 46px; border-radius: 13px; flex-shrink: 0;
+      background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(16,185,129,0.22));
+      border: 1px solid rgba(56,189,248,0.35);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .brand h1 { font-size: 1.05rem; font-weight: 800; color: #fff; line-height: 1.25; }
+    .brand h1 span { color: var(--cyan); }
+    .brand p { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    @media (min-width: 640px) { .brand h1 { font-size: 1.25rem; } }
+
+    .tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 5px; margin-top: 12px;
+    }
+    .tab-btn {
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      padding: 9px 6px; border-radius: 9px; font-size: 0.78rem; font-weight: 600;
+      cursor: pointer; transition: all 0.18s ease; text-align: center; line-height: 1.2;
+    }
+    .tab-btn:hover { color: #fff; }
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+    }
+
+    /* Buttons & Badges */
+    button { font-family: inherit; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 14px; border-radius: 11px; font-size: 0.82rem; font-weight: 700;
+      cursor: pointer; border: 1px solid var(--border); background: #1e293b; color: #e2e8f0;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-emerald { background: var(--emerald); color: #052e16; border-color: #34d399; }
+    .btn-emerald:hover { background: #34d399; }
+    .btn-cyan { background: var(--cyan); color: #082f49; border-color: #7dd3fc; }
+    .btn-cyan:hover { background: #7dd3fc; }
+    .btn-ghost { background: var(--panel); color: var(--muted); }
+    .btn-ghost:hover { color: #fff; border-color: rgba(148,163,184,0.35); }
+
+    .mode-bar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 6px; border-radius: 14px;
+    }
+    .mode-btn {
+      padding: 10px 12px; border-radius: 10px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); font-weight: 700; font-size: 0.84rem;
+      cursor: pointer; transition: all 0.18s ease;
+    }
+    .mode-btn.active-plane {
+      background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc;
+    }
+    .mode-btn.active-coaster {
+      background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7;
+    }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+      border: 1px solid transparent; white-space: nowrap;
+    }
+    .b-cyan { background: rgba(56,189,248,0.14); color: #7dd3fc; border-color: rgba(56,189,248,0.35); }
+    .b-emerald { background: rgba(16,185,129,0.14); color: #6ee7b7; border-color: rgba(16,185,129,0.35); }
+    .b-amber { background: rgba(245,158,11,0.15); color: #fcd34d; border-color: rgba(245,158,11,0.38); }
+    .b-violet { background: rgba(139,92,246,0.16); color: #c4b5fd; border-color: rgba(139,92,246,0.38); }
+    .b-rose { background: rgba(244,63,94,0.16); color: #fda4af; border-color: rgba(244,63,94,0.4); }
+
+    /* Sliders */
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 6px;
+      border-radius: 999px; background: #1e293b; outline: none; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 20px; height: 20px;
+      border-radius: 50%; background: var(--cyan); border: 2.5px solid var(--bg);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 20px; height: 20px; border-radius: 50%; background: var(--cyan);
+      border: 2.5px solid var(--bg); box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+    }
+
+    /* Telemetry & Gauge */
+    .section-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .gauge-box {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 12px 6px; text-align: center;
+    }
+    .readout-tile {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 11px; padding: 8px 6px; text-align: center;
+    }
+    .readout-tile .k { font-size: 0.68rem; color: var(--muted); }
+    .readout-tile .v { font-size: 0.92rem; font-weight: 700; margin-top: 2px; }
+
+    .feedback-banner {
+      border-radius: 12px; padding: 10px 12px; border: 1px solid var(--border);
+      display: flex; align-items: flex-start; gap: 10px; font-size: 0.8rem;
+    }
+    .fb-ok { background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.35); }
+    .fb-warn { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.4); }
+    .fb-err { background: rgba(244,63,94,0.14); border-color: rgba(244,63,94,0.45); }
+
+    /* Canvases */
+    .canvas-wrap {
+      position: relative; width: 100%; border-radius: 12px; overflow: hidden;
+      background: #080d1a; border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .canvas-main-h { height: 260px; }
+    .canvas-sub-h { height: 115px; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Junction Table */
+    table.jtable { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    table.jtable th, table.jtable td { padding: 7px 6px; border-bottom: 1px solid rgba(148,163,184,0.1); text-align: left; }
+    table.jtable th { color: var(--muted); font-weight: 600; font-size: 0.72rem; }
+    table.jtable td.num { text-align: right; }
+
+    /* Preset Buttons */
+    .preset-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    @media (min-width: 640px) { .preset-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 1024px) { .preset-grid { grid-template-columns: repeat(4, 1fr); } }
+    .preset-btn {
+      padding: 10px 12px; border-radius: 12px; font-size: 0.8rem; font-weight: 700;
+      cursor: pointer; text-align: left; border: 1px solid transparent; transition: all 0.15s ease;
+    }
+    .preset-btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
+
+    /* Challenges */
+    .ch-card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px; display: flex; flex-direction: column;
+      justify-content: space-between; gap: 10px; transition: border-color 0.2s ease;
+    }
+    .ch-card.active { border-color: var(--cyan); box-shadow: 0 0 0 1px rgba(56,189,248,0.35); }
+    .ch-card.done { border-color: rgba(16,185,129,0.5); }
+    .ch-title { font-size: 0.92rem; font-weight: 800; color: #fff; }
+    .ch-desc { font-size: 0.78rem; color: var(--muted); line-height: 1.45; }
+
+    .briefing {
+      background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .gold-banner {
+      background: linear-gradient(90deg, rgba(245,158,11,0.2), rgba(16,185,129,0.2));
+      border: 1px solid rgba(245,158,11,0.5); border-radius: 14px;
+      padding: 12px 14px; font-weight: 800; color: #fde68a; font-size: 0.88rem;
+      display: flex; align-items: center; gap: 10px;
+    }
+
+    /* Quiz */
+    .progress-track {
+      width: 100%; height: 8px; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 999px; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; background: linear-gradient(90deg, var(--cyan), var(--emerald));
+      transition: width 0.3s ease;
+    }
+    .quiz-opt {
+      width: 100%; text-align: left; padding: 12px 14px; border-radius: 12px;
+      background: var(--panel); border: 1px solid var(--border); color: var(--text);
+      font-size: 0.86rem; font-weight: 500; cursor: pointer;
+      display: flex; align-items: flex-start; gap: 10px; transition: all 0.15s ease;
+    }
+    .quiz-opt:hover:not(:disabled) { border-color: rgba(56,189,248,0.5); background: #162238; }
+    .quiz-opt:disabled { cursor: default; }
+    .quiz-opt.correct { background: rgba(16,185,129,0.16); border-color: var(--emerald); color: #a7f3d0; font-weight: 700; }
+    .quiz-opt.wrong { background: rgba(244,63,94,0.16); border-color: var(--rose); color: #fecdd3; font-weight: 700; }
+    .quiz-opt.dim { opacity: 0.5; }
+    .opt-letter {
+      width: 24px; height: 24px; border-radius: 7px; flex-shrink: 0;
+      background: rgba(56,189,248,0.14); color: var(--cyan);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; font-weight: 800;
+    }
+
+    /* Shake & Flash */
+    @keyframes shake {
+      0%,100% { transform: translate(0,0); }
+      20% { transform: translate(-5px,3px); }
+      40% { transform: translate(5px,-3px); }
+      60% { transform: translate(-4px,-2px); }
+      80% { transform: translate(4px,2px); }
+    }
+    .shake { animation: shake 0.4s ease; }
+
+    footer {
+      margin-top: auto; padding: 16px; text-align: center;
+      font-size: 0.75rem; color: #64748b; border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= HEADER ================= -->
+  <header class="container">
+    <div class="card">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round">
+            <path d="M3 20c5 0 6.5-11 11-11s6 11 11 11" />
+            <line x1="8" y1="9" x2="20" y2="9" stroke="#f59e0b" stroke-dasharray="2.5 2.5" />
+            <circle cx="14" cy="9" r="2.6" fill="#10b981" stroke="#a7f3d0" stroke-width="1.4" />
+          </svg>
+        </div>
+        <div>
+          <h1>Траектория выживания: зачем нужны <span>1-я и 2-я производные</span></h1>
+          <p>Почувствуй производную на практике · Лаборатория гладкости C⁰, C¹, C²</p>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button id="tabBtn-sim" class="tab-btn active" type="button" onclick="switchTab('sim')">1. Симулятор и уровни</button>
+        <button id="tabBtn-guide" class="tab-btn" type="button" onclick="switchTab('guide')">2. Шпаргалка: C⁰, C¹, C²</button>
+        <button id="tabBtn-quiz" class="tab-btn" type="button" onclick="switchTab('quiz')">3. Проверка себя</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ================= MAIN ================= -->
+  <main class="container" style="padding-top: 0;">
+
+    <!-- ==================== TAB 1: SIMULATOR ==================== -->
+    <section id="tab-sim" class="stack">
+
+      <!-- A) Mode Switcher -->
+      <div class="mode-bar">
+        <button id="modePlane" class="mode-btn active-plane" type="button" onclick="setMode('plane')">✈️ Заход на посадку</button>
+        <button id="modeCoaster" class="mode-btn" type="button" onclick="setMode('coaster')">🎢 Американские горки</button>
+      </div>
+
+      <!-- Main Grid: Left = Graphs + Telemetry, Right = Controls + Table -->
+      <div class="sim-layout">
+
+        <!-- LEFT COLUMN: Telemetry & Canvases -->
+        <div class="stack">
+
+          <!-- B) Telemetry & Launch Control Panel -->
+          <div id="telemetryCard" class="card stack" style="gap: 12px;">
+            <div class="between">
+              <span class="section-label">Пульт запуска и телеметрия</span>
+              <span id="statusBadge" class="badge b-emerald">Комфортный полёт</span>
+            </div>
+
+            <div class="row">
+              <button class="btn btn-emerald" type="button" onclick="startSim()" style="flex: 1.3;">▶ Запустить тест</button>
+              <button id="pauseBtn" class="btn" type="button" onclick="togglePause()" style="flex: 1;">⏸ Пауза</button>
+              <button class="btn btn-ghost" type="button" onclick="resetSim()" style="flex: 0.9;">↺ Сброс</button>
+            </div>
+
+            <div>
+              <div class="between" style="font-size: 0.78rem; margin-bottom: 4px;">
+                <span style="color: var(--muted);">Скорость анимации</span>
+                <span id="speedLbl" class="mono" style="color: var(--cyan); font-weight: 700;">1.0×</span>
+              </div>
+              <input id="speedSlider" type="range" min="0.5" max="2.0" step="0.1" value="1.0" oninput="onSpeedInput()" />
+            </div>
+
+            <!-- SVG Semicircular G-Meter -->
+            <div class="gauge-box">
+              <div class="between mono" style="font-size: 0.76rem; margin-bottom: 2px;">
+                <span id="gReadout" style="color: #fff; font-weight: 700;">n_y = 0.84 g</span>
+                <span id="gPeak" style="color: var(--muted);">Пик: 0.84 g</span>
+              </div>
+              <svg viewBox="0 0 260 128" style="width: 100%; max-width: 280px; height: auto; display: block; margin: 0 auto;">
+                <!-- Red left (-0.5g to 0g) -->
+                <path d="M 28 112 A 102 102 0 0 1 42 60" fill="none" stroke="#f43f5e" stroke-width="12" stroke-linecap="butt" />
+                <!-- Amber left (0g to 0.4g) -->
+                <path d="M 42 60 A 102 102 0 0 1 76 26" fill="none" stroke="#f59e0b" stroke-width="12" />
+                <!-- Green safe (0.4g to 1.6g) -->
+                <path d="M 76 26 A 102 102 0 0 1 184 26" fill="none" stroke="#10b981" stroke-width="12" />
+                <!-- Amber right (1.6g to 2.0g) -->
+                <path d="M 184 26 A 102 102 0 0 1 218 60" fill="none" stroke="#f59e0b" stroke-width="12" />
+                <!-- Red right (2.0g to 2.5g) -->
+                <path d="M 218 60 A 102 102 0 0 1 232 112" fill="none" stroke="#f43f5e" stroke-width="12" />
+                <!-- Scale Labels -->
+                <text x="58" y="72" fill="#94a3b8" font-size="11" class="mono">0g</text>
+                <text x="130" y="34" fill="#94a3b8" font-size="11" text-anchor="middle" class="mono">1g</text>
+                <text x="202" y="72" fill="#94a3b8" font-size="11" text-anchor="end" class="mono">2g</text>
+                <!-- Animated Needle -->
+                <g id="gNeedle" transform="rotate(-10 130 112)">
+                  <line x1="130" y1="112" x2="130" y2="26" stroke="#f8fafc" stroke-width="3.2" stroke-linecap="round" />
+                  <circle cx="130" cy="112" r="6" fill="#38bdf8" stroke="#0b1120" stroke-width="2" />
+                </g>
+              </svg>
+            </div>
+
+            <!-- 4 Compact Readouts -->
+            <div class="grid-4 mono">
+              <div class="readout-tile"><div class="k">x</div><div id="valX" class="v" style="color:#fff;">0.00</div></div>
+              <div class="readout-tile"><div class="k">y(x)</div><div id="valY" class="v" style="color:var(--cyan);">0.25</div></div>
+              <div class="readout-tile"><div class="k">y'(x)</div><div id="valDy" class="v" style="color:var(--emerald);">+1.50</div></div>
+              <div class="readout-tile"><div class="k">y''(x)</div><div id="valD2y" class="v" style="color:var(--amber);">-0.30</div></div>
+            </div>
+
+            <!-- Live Comfort Feedback Banner -->
+            <div id="feedbackBanner" class="feedback-banner fb-ok">
+              <span id="fbEmoji" style="font-size: 1.25rem; line-height: 1;">😎</span>
+              <div>
+                <div id="fbTitle" style="font-weight: 800; color: #6ee7b7;">Комфортный полёт</div>
+                <div id="fbText" style="color: #cbd5e1; font-size: 0.76rem; margin-top: 2px;">Перегрузка 0.84g в безопасной зелёной зоне.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- C) 3 Synchronized Canvases -->
+          <div id="graphsCard" class="card stack" style="gap: 12px;">
+            <div>
+              <div class="between" style="margin-bottom: 6px;">
+                <span id="mainCanvasTitle" style="font-size: 0.86rem; font-weight: 700; color: #fff;">Траектория y(x) — заход на посадку</span>
+                <span class="mono" style="font-size: 0.72rem; color: var(--cyan);">Стык x₀ = 5</span>
+              </div>
+              <div id="wrapMain" class="canvas-wrap canvas-main-h"><canvas id="cvMain"></canvas></div>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <div class="between" style="margin-bottom: 5px;">
+                  <span style="font-size: 0.78rem; font-weight: 700;">1-я производная <span class="mono" style="color:var(--emerald);">y'(x)</span></span>
+                  <span style="font-size: 0.7rem; color: var(--muted);">Наклон / касательная</span>
+                </div>
+                <div id="wrapD1" class="canvas-wrap canvas-sub-h"><canvas id="cvD1"></canvas></div>
+              </div>
+              <div>
+                <div class="between" style="margin-bottom: 5px;">
+                  <span style="font-size: 0.78rem; font-weight: 700;">2-я производная <span class="mono" style="color:var(--amber);">y''(x)</span></span>
+                  <span style="font-size: 0.7rem; color: var(--muted);">Кривизна / перегрузка</span>
+                </div>
+                <div id="wrapD2" class="canvas-wrap canvas-sub-h"><canvas id="cvD2"></canvas></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- RIGHT COLUMN: Sliders, Formula, Junction Table -->
+        <div class="stack">
+
+          <!-- D) Sliders & Live Formula -->
+          <div class="card stack" style="gap: 14px;">
+            <div class="between">
+              <span class="section-label">Настройка правой ветки (x ≥ 5)</span>
+              <span id="classBadge" class="badge b-emerald">C² · Идеальная гладкость</span>
+            </div>
+
+            <div>
+              <div class="between" style="font-size: 0.8rem; margin-bottom: 4px;">
+                <span><strong class="mono" style="color:var(--cyan);">h</strong> — высота стыка <span style="color:var(--muted);">(C⁰)</span></span>
+                <span id="lblH" class="mono" style="color:var(--cyan); font-weight:700;">4.00</span>
+              </div>
+              <input id="slH" type="range" min="1.0" max="6.0" step="0.1" value="4.0" oninput="onSliderInput()" />
+            </div>
+
+            <div>
+              <div class="between" style="font-size: 0.8rem; margin-bottom: 4px;">
+                <span><strong class="mono" style="color:var(--emerald);">k</strong> — наклон касательной <span style="color:var(--muted);">(C¹)</span></span>
+                <span id="lblK" class="mono" style="color:var(--emerald); font-weight:700;">0.00</span>
+              </div>
+              <input id="slK" type="range" min="-1.5" max="1.5" step="0.1" value="0.0" oninput="onSliderInput()" />
+            </div>
+
+            <div>
+              <div class="between" style="font-size: 0.8rem; margin-bottom: 4px;">
+                <span><strong class="mono" style="color:var(--amber);">a</strong> — кривизна / изгиб <span style="color:var(--muted);">(C²)</span></span>
+                <span id="lblA" class="mono" style="color:var(--amber); font-weight:700;">-0.30</span>
+              </div>
+              <input id="slA" type="range" min="-1.5" max="1.5" step="0.05" value="-0.30" oninput="onSliderInput()" />
+            </div>
+
+            <div class="subcard mono" style="font-size: 0.74rem; line-height: 1.6; overflow-x: auto;">
+              <div style="color: var(--muted); font-size: 0.68rem; margin-bottom: 3px;">КУСОЧНАЯ ФУНКЦИЯ:</div>
+              <div style="color: var(--cyan);">x ≤ 5: y₁(x) = 0.25 + 1.5x − 0.15x²</div>
+              <div id="liveFormula" style="color: var(--emerald);">x &gt; 5: y₂(x) = 4.00 + 0.00(x−5) − 0.15(x−5)²</div>
+            </div>
+          </div>
+
+          <!-- Junction Table -->
+          <div class="card stack" style="gap: 10px;">
+            <span class="section-label">Таблица стыка в точке x₀ = 5</span>
+            <table class="jtable">
+              <thead>
+                <tr>
+                  <th>Величина</th>
+                  <th class="num">Слева (5⁻)</th>
+                  <th class="num">Справа (5⁺)</th>
+                  <th class="num">Статус</th>
+                </tr>
+              </thead>
+              <tbody class="mono">
+                <tr>
+                  <td>y(5) <span style="color:var(--muted);">(C⁰)</span></td>
+                  <td class="num" style="color:var(--cyan);">4.00</td>
+                  <td id="tY" class="num">4.00</td>
+                  <td id="sY" class="num">✅</td>
+                </tr>
+                <tr>
+                  <td>y'(5) <span style="color:var(--muted);">(C¹)</span></td>
+                  <td class="num" style="color:var(--cyan);">0.00</td>
+                  <td id="tDy" class="num">0.00</td>
+                  <td id="sDy" class="num">✅</td>
+                </tr>
+                <tr>
+                  <td>y''(5) <span style="color:var(--muted);">(C²)</span></td>
+                  <td class="num" style="color:var(--cyan);">-0.30</td>
+                  <td id="tD2y" class="num">-0.30</td>
+                  <td id="sD2y" class="num">✅</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- E) Quick Presets -->
+      <div class="card stack" style="gap: 10px;">
+        <span class="section-label">Быстрые сценарии</span>
+        <div class="preset-grid">
+          <button class="preset-btn b-rose" type="button" onclick="applyPreset('c0')">💥 Обрыв (нет C⁰)</button>
+          <button class="preset-btn b-amber" type="button" onclick="applyPreset('c1')">📐 Острый угол (C⁰, нет C¹)</button>
+          <button class="preset-btn b-violet" type="button" onclick="applyPreset('c2')">⚡ Скрытый удар (C¹, нет C²)</button>
+          <button class="preset-btn b-emerald" type="button" onclick="applyPreset('ideal')">✨ Идеальный стык (C²)</button>
+        </div>
+      </div>
+
+      <!-- F) Mini-Game: 3 Challenges -->
+      <div class="card stack" style="gap: 12px;">
+        <div class="between">
+          <div class="row" style="gap: 8px;">
+            <span style="font-size: 1.1rem;">🎮</span>
+            <h2 style="font-size: 0.98rem; font-weight: 800; color: #fff;">Мини-игра: 3 челленджа</h2>
+          </div>
+          <div class="row">
+            <span id="chCounter" class="badge b-cyan mono">Пройдено: 0 / 3</span>
+            <button id="chExitBtn" class="btn btn-ghost hidden" type="button" onclick="exitChallenge()" style="padding: 5px 10px; font-size: 0.74rem;">Свободный режим</button>
+          </div>
+        </div>
+
+        <!-- Golden Celebration Banner -->
+        <div id="goldBanner" class="gold-banner hidden">
+          <span style="font-size: 1.35rem;">🏆</span>
+          <span>Легенда матанализа! Все 3 траектории спасены!</span>
+        </div>
+
+        <!-- Active Mission Briefing -->
+        <div id="missionBriefing" class="briefing hidden">
+          <div class="between">
+            <strong id="mbTitle" style="color: #7dd3fc; font-size: 0.88rem;"></strong>
+            <span id="mbStatus" class="badge b-amber">Настрой ползунки и жми «Запустить тест»</span>
+          </div>
+          <p id="mbStory" style="font-size: 0.8rem; color: #cbd5e1;"></p>
+          <div class="row" style="font-size: 0.76rem;">
+            <span style="color: var(--muted); font-weight: 700;">Что чинить:</span>
+            <span id="chkC0" class="badge b-rose mono">⬜ y(5) совпало</span>
+            <span id="chkC1" class="badge b-rose mono">⬜ y'(5) совпало</span>
+            <span id="chkC2" class="badge b-rose mono">⬜ y''(5) совпало</span>
+          </div>
+          <div id="mbQuote" class="subcard hidden" style="font-size: 0.8rem; border-left: 3px solid var(--cyan);"></div>
+        </div>
+
+        <!-- 3 Challenge Cards -->
+        <div class="grid-3">
+          <div id="chCard-1" class="ch-card">
+            <div class="stack" style="gap: 8px;">
+              <div class="between">
+                <span class="badge b-cyan">C⁰ · Разминка</span>
+                <span id="chState-1" class="mono" style="font-size: 0.72rem; color: var(--muted);">Не пройден</span>
+              </div>
+              <div class="ch-title">1. Мост в никуда</div>
+              <div class="ch-desc">Правый кусок траектории провалился в бездну. Убери ступеньку в x = 5, пока никто не улетел в пропасть!</div>
+            </div>
+            <button class="btn btn-cyan" type="button" onclick="startChallenge(1)" style="width: 100%;">Старт</button>
+          </div>
+
+          <div id="chCard-2" class="ch-card">
+            <div class="stack" style="gap: 8px;">
+              <div class="between">
+                <span class="badge b-amber">C¹ · Опасно</span>
+                <span id="chState-2" class="mono" style="font-size: 0.72rem; color: var(--muted);">Не пройден</span>
+              </div>
+              <div class="ch-title">2. Коварный излом</div>
+              <div class="ch-desc">Линия вроде целая, но острый угол сломает всё на входе. Выровняй касательную y'(5)!</div>
+            </div>
+            <button class="btn btn-cyan" type="button" onclick="startChallenge(2)" style="width: 100%;">Старт</button>
+          </div>
+
+          <div id="chCard-3" class="ch-card">
+            <div class="stack" style="gap: 8px;">
+              <div class="between">
+                <span class="badge b-violet">C² · Босс</span>
+                <span id="chState-3" class="mono" style="font-size: 0.72rem; color: var(--muted);">Не пройден</span>
+              </div>
+              <div class="ch-title">3. Скрытый удар</div>
+              <div class="ch-desc">На глаз всё гладко, но в стыке прячется скачок кривизны y''(5). Спаси пассажиров от перегрузки!</div>
+            </div>
+            <button class="btn btn-cyan" type="button" onclick="startChallenge(3)" style="width: 100%;">Старт</button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 2: CHEAT SHEET ==================== -->
+    <section id="tab-guide" class="stack hidden">
+      <div class="card">
+        <h2 style="font-size: 1.2rem; font-weight: 800; color: #fff; margin-bottom: 6px;">Шпаргалка: классы гладкости C⁰, C¹, C²</h2>
+        <p style="font-size: 0.85rem; color: var(--muted);">
+          Чтобы траектория самолёта или американских горок была безопасной, в точке стыка двух кривых должны совпадать не только координаты, но и производные.
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <!-- Card 1: Break -->
+        <div class="card stack" style="gap: 10px; border-color: rgba(244,63,94,0.35);">
+          <div class="between">
+            <strong style="color: #fda4af;">1. Разрыв (нет C⁰)</strong>
+            <span class="badge b-rose mono">y₁(x₀) ≠ y₂(x₀)</span>
+          </div>
+          <div class="subcard" style="padding: 8px;">
+            <svg viewBox="0 0 240 90" style="width:100%; height:90px;">
+              <line x1="120" y1="8" x2="120" y2="82" stroke="#334155" stroke-dasharray="4 4"/>
+              <path d="M 15 70 Q 65 25 120 28" fill="none" stroke="#38bdf8" stroke-width="3"/>
+              <circle cx="120" cy="28" r="4" fill="#38bdf8"/>
+              <path d="M 120 65 Q 175 65 225 40" fill="none" stroke="#f43f5e" stroke-width="3"/>
+              <circle cx="120" cy="65" r="4" fill="#0d1424" stroke="#f43f5e" stroke-width="2.5"/>
+              <text x="128" y="50" fill="#fda4af" font-size="11" class="mono">Δy ≠ 0</text>
+            </svg>
+          </div>
+          <p style="font-size: 0.8rem; color: #cbd5e1;">Линия обрывается ступенькой. Объект не может телепортироваться — происходит мгновенная авария.</p>
+        </div>
+
+        <!-- Card 2: C0 without C1 -->
+        <div class="card stack" style="gap: 10px; border-color: rgba(245,158,11,0.35);">
+          <div class="between">
+            <strong style="color: #fcd34d;">2. Класс C⁰ (излом, нет C¹)</strong>
+            <span class="badge b-amber mono">y₁'(x₀) ≠ y₂'(x₀)</span>
+          </div>
+          <div class="subcard" style="padding: 8px;">
+            <svg viewBox="0 0 240 90" style="width:100%; height:90px;">
+              <line x1="120" y1="8" x2="120" y2="82" stroke="#334155" stroke-dasharray="4 4"/>
+              <path d="M 15 72 Q 65 30 120 32" fill="none" stroke="#38bdf8" stroke-width="3"/>
+              <path d="M 120 32 L 225 76" fill="none" stroke="#f59e0b" stroke-width="3"/>
+              <line x1="85" y1="32" x2="160" y2="32" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 3"/>
+              <circle cx="120" cy="32" r="4" fill="#f59e0b"/>
+              <text x="135" y="24" fill="#fcd34d" font-size="11" class="mono">Угол (излом)</text>
+            </svg>
+          </div>
+          <p style="font-size: 0.8rem; color: #cbd5e1;">Кривая целая, но образует острый угол. Направление скорости меняется скачком → бесконечное ускорение.</p>
+        </div>
+
+        <!-- Card 3: C1 without C2 -->
+        <div class="card stack" style="gap: 10px; border-color: rgba(139,92,246,0.38);">
+          <div class="between">
+            <strong style="color: #c4b5fd;">3. Класс C¹ (скачок y'', нет C²)</strong>
+            <span class="badge b-violet mono">y₁''(x₀) ≠ y₂''(x₀)</span>
+          </div>
+          <div class="subcard" style="padding: 8px;">
+            <svg viewBox="0 0 240 90" style="width:100%; height:90px;">
+              <line x1="120" y1="8" x2="120" y2="82" stroke="#334155" stroke-dasharray="4 4"/>
+              <path d="M 15 70 Q 65 40 120 40" fill="none" stroke="#38bdf8" stroke-width="3"/>
+              <path d="M 120 40 Q 170 40 215 14" fill="none" stroke="#8b5cf6" stroke-width="3"/>
+              <line x1="75" y1="40" x2="165" y2="40" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3 3"/>
+              <circle cx="120" cy="40" r="4" fill="#8b5cf6"/>
+              <text x="128" y="65" fill="#c4b5fd" font-size="11" class="mono">Скачок g!</text>
+            </svg>
+          </div>
+          <p style="font-size: 0.8rem; color: #cbd5e1;">На вид гладко, касательная общая. Но резкий скачок кривизны y'' бьёт по пассажирам внезапной перегрузкой.</p>
+        </div>
+
+        <!-- Card 4: C2 -->
+        <div class="card stack" style="gap: 10px; border-color: rgba(16,185,129,0.38);">
+          <div class="between">
+            <strong style="color: #6ee7b7;">4. Класс C² (идеальная гладкость)</strong>
+            <span class="badge b-emerald mono">y, y', y'' равны</span>
+          </div>
+          <div class="subcard" style="padding: 8px;">
+            <svg viewBox="0 0 240 90" style="width:100%; height:90px;">
+              <line x1="120" y1="8" x2="120" y2="82" stroke="#334155" stroke-dasharray="4 4"/>
+              <path d="M 15 75 Q 120 5 225 75" fill="none" stroke="#10b981" stroke-width="3"/>
+              <line x1="70" y1="40" x2="170" y2="40" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3"/>
+              <circle cx="120" cy="40" r="4.5" fill="#10b981" stroke="#d1fae5" stroke-width="1.5"/>
+              <text x="120" y="22" fill="#6ee7b7" font-size="11" text-anchor="middle" class="mono">Плавный переход</text>
+            </svg>
+          </div>
+          <p style="font-size: 0.8rem; color: #cbd5e1;">Совпадают высота, касательная и кривизна. Перегрузка меняется плавно — инженерный стандарт безопасности.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card stack" style="gap: 10px;">
+          <h3 style="font-size: 1rem; font-weight: 800; color: #fff;">Почему именно y'' вызывает перегрузку?</h3>
+          <p style="font-size: 0.82rem; color: #cbd5e1;">
+            Когда объект движется со скоростью <span class="mono" style="color:var(--cyan);">v</span> по кривой, его центростремительное ускорение равно <span class="mono" style="color:var(--emerald);">a_n = v² · κ</span>, где кривизна <span class="mono" style="color:var(--amber);">κ</span> напрямую зависит от второй производной:
+          </p>
+          <div class="subcard mono" style="text-align: center; font-size: 0.85rem; color: var(--amber);">
+            κ = |y''| / (1 + (y')²)^(3/2)
+          </div>
+          <p style="font-size: 0.8rem; color: var(--muted);">
+            Если в точке стыка y'' делает резкий скачок, мгновенно прыгает кривизна κ, а вместе с ней — перегрузка <span class="mono">n_y</span>, вдавливая или подбрасывая пассажиров.
+          </p>
+        </div>
+
+        <div class="card stack" style="gap: 10px;">
+          <h3 style="font-size: 1rem; font-weight: 800; color: #fff;">Пример склейки по шагам (x₀ = 5)</h3>
+          <p style="font-size: 0.8rem; color: var(--muted);">
+            Левая ветка: <span class="mono" style="color:var(--cyan);">y₁(x) = 0.25 + 1.5x − 0.15x²</span><br/>
+            Правая ветка: <span class="mono" style="color:var(--emerald);">y₂(x) = h + k(x−5) + 0.5a(x−5)²</span>
+          </p>
+          <div class="subcard mono" style="font-size: 0.78rem; line-height: 1.7;">
+            <div><strong style="color:var(--cyan);">1. C⁰:</strong> y₁(5) = 0.25 + 7.5 − 3.75 = 4.00 ⇒ <strong>h = 4.00</strong></div>
+            <div><strong style="color:var(--emerald);">2. C¹:</strong> y₁'(5) = 1.5 − 0.3·5 = 0.00 ⇒ <strong>k = 0.00</strong></div>
+            <div><strong style="color:var(--amber);">3. C²:</strong> y₁''(5) = −0.30 ⇒ <strong>a = −0.30</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: QUIZ (10 QUESTIONS) ==================== -->
+    <section id="tab-quiz" class="stack hidden" style="max-width: 760px; margin: 0 auto;">
+
+      <!-- Top Quiz Bar -->
+      <div class="card stack" style="gap: 12px;">
+        <div class="between">
+          <div class="row">
+            <span id="qBadge" class="badge b-cyan mono">Вопрос 1 из 10</span>
+            <h2 style="font-size: 1rem; font-weight: 800; color: #fff;">Проверка себя</h2>
+          </div>
+          <div class="row">
+            <span id="qScore" class="badge b-emerald mono">Счёт: 0 / 10</span>
+            <button class="btn btn-ghost" type="button" onclick="resetQuiz()" style="padding: 6px 10px; font-size: 0.76rem;">↺ Сброс</button>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div id="qProgress" class="progress-fill" style="width: 10%;"></div>
+        </div>
+      </div>
+
+      <!-- Question Card -->
+      <div id="qCard" class="card stack" style="gap: 14px;">
+        <h3 id="qText" style="font-size: 1.02rem; font-weight: 700; color: #fff; line-height: 1.4;"></h3>
+        <div id="qOptions" class="stack" style="gap: 9px;"></div>
+        <div id="qExplain" class="subcard hidden" style="font-size: 0.84rem; line-height: 1.5;"></div>
+        <div style="display: flex; justify-content: flex-end;">
+          <button id="qNextBtn" class="btn btn-cyan hidden" type="button" onclick="nextQuestion()">Следующий вопрос →</button>
+        </div>
+      </div>
+
+      <!-- Final Result Screen -->
+      <div id="qResult" class="card stack hidden" style="text-align: center; align-items: center; gap: 12px; padding: 26px 18px;">
+        <div id="resEmoji" style="font-size: 3rem; line-height: 1;">🏆</div>
+        <div id="resScore" class="mono" style="font-size: 1.8rem; font-weight: 800; color: #fff;">10 / 10 (100%)</div>
+        <div id="resTier" style="font-size: 1.1rem; font-weight: 800; color: var(--emerald);"></div>
+        <p id="resDesc" style="font-size: 0.86rem; color: var(--muted); max-width: 480px;"></p>
+        <div class="row" style="justify-content: center; margin-top: 6px;">
+          <button class="btn btn-emerald" type="button" onclick="resetQuiz()">Пройти ещё раз</button>
+          <button class="btn btn-ghost" type="button" onclick="switchTab('sim')">Вернуться в симулятор</button>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <footer>
+    Траектория выживания · Интерактивный обучающий проект по математическому анализу (C⁰, C¹, C²)
+  </footer>
+
+  <!-- ================= SCRIPT ================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- 1. MATH MODEL ----------
+      // Left:  y1(x) = 0.25 + 1.5x - 0.15x^2   (x in [0, 5])
+      //        y1(5) = 4.00, y1'(5) = 0.00, y1''(5) = -0.30
+      // Right: y2(x) = h + k(x-5) + 0.5*a*(x-5)^2  (x in [5, 10])
+      const X_JOIN = 5;
+      const Y_L = 4.0, DY_L = 0.0, D2Y_L = -0.30;
+      const TOL_Y = 0.08, TOL_DY = 0.08, TOL_D2Y = 0.12;
+
+      const state = {
+        mode: 'plane',
+        h: 4.0, k: 0.0, a: -0.30,
+        speed: 1.0,
+        x: 0.0,
+        running: false, paused: false, crashed: false, finished: false,
+        c2Flash: 0,
+        peakG: 0.84,
+        lastTs: 0,
+        sparks: [],
+        activeCh: null,
+        doneCh: new Set()
+      };
+
+      function evalL(x) {
+        return { y: 0.25 + 1.5 * x - 0.15 * x * x, dy: 1.5 - 0.3 * x, d2y: -0.30 };
+      }
+      function evalR(x) {
+        const dx = x - X_JOIN;
+        return {
+          y: state.h + state.k * dx + 0.5 * state.a * dx * dx,
+          dy: state.k + state.a * dx,
+          d2y: state.a
+        };
+      }
+      function evalAt(x) { return x <= X_JOIN ? evalL(x) : evalR(x); }
+
+      function calcG(dy, d2y) {
+        const kappa = d2y / Math.pow(1 + dy * dy, 1.5);
+        const drag = 0.068 * (dy * dy) / (1 + dy * dy);
+        return 1 + 2.0 * kappa - drag;
+      }
+
+      function getMatch() {
+        const ok0 = Math.abs(state.h - Y_L) <= TOL_Y;
+        const ok1 = ok0 && Math.abs(state.k - DY_L) <= TOL_DY;
+        const ok2 = ok1 && Math.abs(state.a - D2Y_L) <= TOL_D2Y;
+        return { ok0, ok1, ok2 };
+      }
+
+      // ---------- 2. TABS & MODE ----------
+      function switchTab(name) {
+        ['sim', 'guide', 'quiz'].forEach(t => {
+          document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+          document.getElementById('tabBtn-' + t).classList.toggle('active', t === name);
+        });
+        if (name === 'sim') {
+          requestAnimationFrame(() => { resizeCanvases(); drawAll(); });
+        } else if (name === 'quiz') {
+          renderQuiz();
+        }
+      }
+      window.switchTab = switchTab;
+
+      function setMode(m) {
+        state.mode = m;
+        const bp = document.getElementById('modePlane');
+        const bc = document.getElementById('modeCoaster');
+        bp.className = 'mode-btn' + (m === 'plane' ? ' active-plane' : '');
+        bc.className = 'mode-btn' + (m === 'coaster' ? ' active-coaster' : '');
+        document.getElementById('mainCanvasTitle').textContent =
+          m === 'plane' ? 'Траектория y(x) — заход на посадку' : 'Профиль рельсов y(x) — американские горки';
+        updateTelemetry();
+        updateChallengeUI();
+        drawAll();
+      }
+      window.setMode = setMode;
+
+      // ---------- 3. SLIDERS, TABLE & PRESETS ----------
+      function syncUI() {
+        document.getElementById('slH').value = state.h;
+        document.getElementById('slK').value = state.k;
+        document.getElementById('slA').value = state.a;
+        document.getElementById('lblH').textContent = state.h.toFixed(2);
+        document.getElementById('lblK').textContent = (state.k > 0 ? '+' : '') + state.k.toFixed(2);
+        document.getElementById('lblA').textContent = (state.a > 0 ? '+' : '') + state.a.toFixed(2);
+
+        const ks = state.k >= 0 ? '+' : '−';
+        const ah = state.a * 0.5;
+        const as = ah >= 0 ? '+' : '−';
+        document.getElementById('liveFormula').textContent =
+          `x > 5: y₂(x) = ${state.h.toFixed(2)} ${ks} ${Math.abs(state.k).toFixed(2)}(x−5) ${as} ${Math.abs(ah).toFixed(2)}(x−5)²`;
+
+        const m = getMatch();
+        document.getElementById('tY').textContent = state.h.toFixed(2);
+        document.getElementById('tDy').textContent = (state.k > 0 ? '+' : '') + state.k.toFixed(2);
+        document.getElementById('tD2y').textContent = (state.a > 0 ? '+' : '') + state.a.toFixed(2);
+        document.getElementById('sY').textContent = m.ok0 ? '✅' : '❌';
+        document.getElementById('sDy').textContent = Math.abs(state.k - DY_L) <= TOL_DY ? '✅' : '❌';
+        document.getElementById('sD2y').textContent = Math.abs(state.a - D2Y_L) <= TOL_D2Y ? '✅' : '❌';
+
+        const cb = document.getElementById('classBadge');
+        if (m.ok2) { cb.textContent = 'C² · Идеальная гладкость'; cb.className = 'badge b-emerald'; }
+        else if (m.ok1) { cb.textContent = 'C¹ · Скрытый удар'; cb.className = 'badge b-violet'; }
+        else if (m.ok0) { cb.textContent = 'C⁰ · Излом'; cb.className = 'badge b-amber'; }
+        else { cb.textContent = 'Разрыв (нет C⁰)'; cb.className = 'badge b-rose'; }
+
+        updateChallengeUI();
+      }
+
+      window.onSliderInput = function () {
+        state.h = parseFloat(document.getElementById('slH').value);
+        state.k = parseFloat(document.getElementById('slK').value);
+        state.a = parseFloat(document.getElementById('slA').value);
+        if (state.crashed || state.finished) resetSim();
+        else { syncUI(); updateTelemetry(); drawAll(); }
+      };
+
+      window.onSpeedInput = function () {
+        state.speed = parseFloat(document.getElementById('speedSlider').value);
+        document.getElementById('speedLbl').textContent = state.speed.toFixed(1) + '×';
+      };
+
+      window.applyPreset = function (key) {
+        if (key === 'c0') { state.h = 2.0; state.k = 0.0; state.a = -0.30; }
+        else if (key === 'c1') { state.h = 4.0; state.k = -0.9; state.a = -0.30; }
+        else if (key === 'c2') { state.h = 4.0; state.k = 0.0; state.a = 0.90; }
+        else { state.h = 4.0; state.k = 0.0; state.a = -0.30; }
+        resetSim();
+      };
+
+      // ---------- 4. MINI-GAME: 3 CHALLENGES ----------
+      const CHALLENGES = {
+        1: {
+          title: 'Миссия 1: «Мост в никуда» (C⁰ · Разминка)',
+          plane: 'Диспетчер перепутал эшелоны — правая часть глиссады провалилась в бездну. Подтяни высоту h в x = 5!',
+          coaster: 'Монтажники уронили правую секцию рельсов! Убери ступеньку в x = 5 ползунком h, пока вагонетка не улетела в пропасть.',
+          win: '🎉 Пропасть закрыта! Непрерывность C⁰ спасена, все долетели целыми!',
+          init: { h: 1.8, k: 0.0, a: -0.30 }
+        },
+        2: {
+          title: 'Миссия 2: «Коварный излом» (C¹ · Опасно)',
+          plane: 'Линия целая, но в x = 5 самолёт ждёт жёсткий излом. Выровняй касательную y\'(5) ползунком k!',
+          coaster: 'Рельсы сходятся, но под острым углом — на скорости это мгновенный сход! Подгони наклон k до нуля.',
+          win: '🔥 Излом повержен! Касательная идёт как по маслу (C¹)!',
+          init: { h: 4.0, k: -1.1, a: -0.30 }
+        },
+        3: {
+          title: 'Миссия 3: «Скрытый удар» (C² · Босс)',
+          plane: 'На глаз всё идеально, но в стыке спрятан скачок кривизны y\'\'(5) — в салоне будет блекаут. Выровняй a = −0.30!',
+          coaster: 'Внешне горка гладкая, но скачок кривизны устроит пассажирам жёсткий удар перегрузки. Сделай a = −0.30!',
+          win: '🏆 Шёлковый ход! Кофе в салоне даже не пролился — чистый класс C²!',
+          init: { h: 4.0, k: 0.0, a: 1.10 }
+        }
+      };
+
+      window.startChallenge = function (id) {
+        state.activeCh = id;
+        const cfg = CHALLENGES[id];
+        state.h = cfg.init.h; state.k = cfg.init.k; state.a = cfg.init.a;
+        document.getElementById('chExitBtn').classList.remove('hidden');
+        document.getElementById('missionBriefing').classList.remove('hidden');
+        document.getElementById('mbQuote').classList.add('hidden');
+        resetSim();
+      };
+
+      window.exitChallenge = function () {
+        state.activeCh = null;
+        document.getElementById('chExitBtn').classList.add('hidden');
+        document.getElementById('missionBriefing').classList.add('hidden');
+        updateChallengeUI();
+      };
+
+      function showMissionQuote(text, isWin) {
+        if (!state.activeCh) return;
+        const q = document.getElementById('mbQuote');
+        q.classList.remove('hidden');
+        q.style.borderLeftColor = isWin ? 'var(--emerald)' : 'var(--rose)';
+        q.style.color = isWin ? '#a7f3d0' : '#fecdd3';
+        q.textContent = text;
+      }
+
+      function updateChallengeUI() {
+        document.getElementById('chCounter').textContent = `Пройдено: ${state.doneCh.size} / 3`;
+        document.getElementById('goldBanner').classList.toggle('hidden', state.doneCh.size < 3);
+
+        [1, 2, 3].forEach(n => {
+          const card = document.getElementById('chCard-' + n);
+          const st = document.getElementById('chState-' + n);
+          const done = state.doneCh.has(n);
+          card.classList.toggle('active', state.activeCh === n);
+          card.classList.toggle('done', done);
+          st.textContent = done ? '✅ Пройден' : (state.activeCh === n ? 'В процессе' : 'Не пройден');
+          st.style.color = done ? 'var(--emerald)' : (state.activeCh === n ? 'var(--cyan)' : 'var(--muted)');
+        });
+
+        if (state.activeCh) {
+          const cfg = CHALLENGES[state.activeCh];
+          const m = getMatch();
+          document.getElementById('mbTitle').textContent = cfg.title;
+          document.getElementById('mbStory').textContent = state.mode === 'plane' ? cfg.plane : cfg.coaster;
+
+          const setChk = (id, ok, lbl) => {
+            const el = document.getElementById(id);
+            el.textContent = (ok ? '✅ ' : '⬜ ') + lbl;
+            el.className = 'badge mono ' + (ok ? 'b-emerald' : 'b-rose');
+          };
+          setChk('chkC0', m.ok0, 'y(5) совпало');
+          setChk('chkC1', Math.abs(state.k - DY_L) <= TOL_DY, "y'(5) совпало");
+          setChk('chkC2', Math.abs(state.a - D2Y_L) <= TOL_D2Y, "y''(5) совпало");
+
+          const st = document.getElementById('mbStatus');
+          if (m.ok2) { st.textContent = 'Стык готов! Жми «Запустить тест»'; st.className = 'badge b-emerald'; }
+          else { st.textContent = 'Настрой ползунки и жми «Запустить тест»'; st.className = 'badge b-amber'; }
+        }
+      }
+
+      // ---------- 5. SIMULATION LOOP ----------
+      window.startSim = function () {
+        if (state.crashed || state.finished) resetSim();
+        state.running = true;
+        state.paused = false;
+        document.getElementById('pauseBtn').textContent = '⏸ Пауза';
+        state.lastTs = performance.now();
+        requestAnimationFrame(tick);
+      };
+
+      window.togglePause = function () {
+        if (!state.running) return;
+        state.paused = !state.paused;
+        document.getElementById('pauseBtn').textContent = state.paused ? '▶ Дальше' : '⏸ Пауза';
+        if (!state.paused) { state.lastTs = performance.now(); requestAnimationFrame(tick); }
+      };
+
+      function resetSim() {
+        state.x = 0.0;
+        state.running = false; state.paused = false;
+        state.crashed = false; state.finished = false;
+        state.c2Flash = 0; state.sparks = [];
+        const p0 = evalL(0);
+        state.peakG = calcG(p0.dy, p0.d2y);
+        document.getElementById('pauseBtn').textContent = '⏸ Пауза';
+        syncUI();
+        updateTelemetry();
+        drawAll();
+      }
+      window.resetSim = resetSim;
+
+      function triggerShake() {
+        const g = document.getElementById('graphsCard');
+        const t = document.getElementById('telemetryCard');
+        g.classList.remove('shake'); t.classList.remove('shake');
+        void g.offsetWidth;
+        g.classList.add('shake'); t.classList.add('shake');
+      }
+
+      function spawnSparks(x, y) {
+        state.sparks = [];
+        for (let i = 0; i < 28; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 0.6 + Math.random() * 2.4;
+          state.sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1.0, r: 2 + Math.random() * 3.5 });
+        }
+      }
+
+      function tick(ts) {
+        if ((!state.running || state.paused) && state.sparks.length === 0 && state.c2Flash <= 0) return;
+        const dt = Math.min((ts - state.lastTs) / 1000, 0.05);
+        state.lastTs = ts;
+
+        if (state.running && !state.paused) {
+          const prevX = state.x;
+          state.x += 2.2 * state.speed * dt;
+
+          if (prevX <= X_JOIN && state.x > X_JOIN) {
+            const m = getMatch();
+            if (!m.ok0) {
+              state.x = X_JOIN; state.running = false; state.crashed = true;
+              triggerShake(); spawnSparks(X_JOIN, Y_L);
+              showMissionQuote('💥 Бабах! Телепортация сквозь ступеньку C⁰ не сработала — выровняй h = 4.00!', false);
+            } else if (!m.ok1) {
+              state.x = X_JOIN; state.running = false; state.crashed = true;
+              triggerShake(); spawnSparks(X_JOIN, Y_L);
+              showMissionQuote('💥 Хруст на изломе! Острый угол C¹ сломал конструкцию — выровняй k = 0.00!', false);
+            } else if (!m.ok2) {
+              state.c2Flash = 1.0;
+              triggerShake();
+              showMissionQuote('⚡ Скрытый удар! Глаз подвоха не видел, но скачок y\'\' загнал перегрузку в красную зону — выровняй a = −0.30!', false);
+            }
+          }
+
+          if (!state.crashed) {
+            const cur = evalAt(Math.min(state.x, 10));
+            const g = calcG(cur.dy, cur.d2y);
+            if (Math.abs(g - 1) > Math.abs(state.peakG - 1)) state.peakG = g;
+
+            if (state.x >= 10) {
+              state.x = 10; state.running = false; state.finished = true;
+              const m = getMatch();
+              if (state.activeCh && m.ok2) {
+                state.doneCh.add(state.activeCh);
+                showMissionQuote(CHALLENGES[state.activeCh].win, true);
+                updateChallengeUI();
+              }
+            }
+          }
+        }
+
+        if (state.c2Flash > 0) state.c2Flash = Math.max(0, state.c2Flash - dt * 1.4);
+        state.sparks.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * 1.5; });
+        state.sparks = state.sparks.filter(p => p.life > 0);
+
+        updateTelemetry();
+        drawAll();
+
+        if ((state.running && !state.paused) || state.sparks.length > 0 || state.c2Flash > 0) {
+          requestAnimationFrame(tick);
+        }
+      }
+
+      // ---------- 6. TELEMETRY & G-METER ----------
+      function updateTelemetry() {
+        const pt = evalAt(state.x);
+        const g = calcG(pt.dy, pt.d2y);
+        const m = getMatch();
+
+        document.getElementById('valX').textContent = state.x.toFixed(2);
+        document.getElementById('valY').textContent = pt.y.toFixed(2);
+        document.getElementById('valDy').textContent = (pt.dy >= 0 ? '+' : '') + pt.dy.toFixed(2);
+        document.getElementById('valD2y').textContent = (pt.d2y >= 0 ? '+' : '') + pt.d2y.toFixed(2);
+        document.getElementById('gReadout').textContent = `n_y = ${g.toFixed(2)} g`;
+        document.getElementById('gPeak').textContent = `Пик: ${state.peakG.toFixed(2)} g`;
+
+        const clamped = Math.max(-0.5, Math.min(2.5, g));
+        const deg = ((clamped - 1.0) / 1.5) * 90;
+        document.getElementById('gNeedle').setAttribute('transform', `rotate(${deg.toFixed(1)} 130 112)`);
+
+        const sb = document.getElementById('statusBadge');
+        const fb = document.getElementById('feedbackBanner');
+        const em = document.getElementById('fbEmoji');
+        const ft = document.getElementById('fbTitle');
+        const fx = document.getElementById('fbText');
+        const ride = state.mode === 'plane' ? 'полёт' : 'заезд';
+
+        if (state.crashed) {
+          sb.textContent = 'Авария на стыке!'; sb.className = 'badge b-rose';
+          fb.className = 'feedback-banner fb-err'; em.textContent = '💥';
+          ft.style.color = '#fda4af';
+          ft.textContent = !m.ok0 ? 'Авария: разрыв C⁰' : 'Авария: острый излом C¹';
+          fx.textContent = !m.ok0 ? 'Траектория оборвалась в x₀ = 5. Подтяни h к 4.00.' : 'Резкий угол в x₀ = 5! Выровняй k к 0.00.';
+        } else if (state.c2Flash > 0 || g > 2.0 || g < 0.0) {
+          sb.textContent = 'Резкий рывок!'; sb.className = 'badge b-rose';
+          fb.className = 'feedback-banner fb-warn'; em.textContent = '⚡';
+          ft.style.color = '#fcd34d';
+          ft.textContent = 'Скрытый удар кривизны (нет C²)';
+          fx.textContent = `Перегрузка ${g.toFixed(2)}g! Скачок y'' в стыке — выровняй a = −0.30.`;
+        } else if (g > 1.6 || g < 0.4) {
+          sb.textContent = 'Повышенная g'; sb.className = 'badge b-amber';
+          fb.className = 'feedback-banner fb-warn'; em.textContent = '😬';
+          ft.style.color = '#fcd34d';
+          ft.textContent = 'Ощутимая перегрузка';
+          fx.textContent = `Текущая перегрузка ${g.toFixed(2)}g в жёлтой зоне предупреждения.`;
+        } else {
+          sb.textContent = state.mode === 'plane' ? 'Комфортный полёт' : 'Плавный заезд';
+          sb.className = 'badge b-emerald';
+          fb.className = 'feedback-banner fb-ok'; em.textContent = '😎';
+          ft.style.color = '#6ee7b7';
+          ft.textContent = state.mode === 'plane' ? 'Комфортный полёт' : 'Комфортный заезд';
+          fx.textContent = `Перегрузка ${g.toFixed(2)}g в безопасной зелёной зоне. Можно запускать ${ride}!`;
+        }
+      }
+
+      // ---------- 7. CANVASES (HiDPI + ResizeObserver) ----------
+      const cvs = {
+        main: { el: null, wrap: null, ctx: null, w: 0, h: 0 },
+        d1:   { el: null, wrap: null, ctx: null, w: 0, h: 0 },
+        d2:   { el: null, wrap: null, ctx: null, w: 0, h: 0 }
+      };
+
+      function resizeOne(c) {
+        if (!c.el || !c.wrap) return;
+        const r = c.wrap.getBoundingClientRect();
+        if (r.width < 10 || r.height < 10) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        c.el.width = Math.floor(r.width * dpr);
+        c.el.height = Math.floor(r.height * dpr);
+        c.ctx = c.el.getContext('2d');
+        c.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        c.w = r.width; c.h = r.height;
+      }
+      function resizeCanvases() { resizeOne(cvs.main); resizeOne(cvs.d1); resizeOne(cvs.d2); }
+      function drawAll() { drawMain(); drawD1(); drawD2(); }
+
+      function drawMain() {
+        const c = cvs.main; if (!c.ctx || c.w < 10) return;
+        const { ctx, w, h } = c;
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 34, r: 16, t: 16, b: 24 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const yMin = -0.5, yMax = 6.5;
+        const toX = x => pad.l + (x / 10) * pw;
+        const toY = y => pad.t + ph - ((y - yMin) / (yMax - yMin)) * ph;
+
+        // Grid
+        ctx.strokeStyle = 'rgba(148,163,184,0.1)'; ctx.lineWidth = 1;
+        for (let x = 0; x <= 10; x++) { ctx.beginPath(); ctx.moveTo(toX(x), pad.t); ctx.lineTo(toX(x), pad.t + ph); ctx.stroke(); }
+        for (let y = 0; y <= 6; y++) { ctx.beginPath(); ctx.moveTo(pad.l, toY(y)); ctx.lineTo(pad.l + pw, toY(y)); ctx.stroke(); }
+
+        // Ground
+        ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+        ctx.beginPath(); ctx.moveTo(pad.l, toY(0)); ctx.lineTo(pad.l + pw, toY(0)); ctx.stroke();
+
+        // Coaster supports
+        if (state.mode === 'coaster') {
+          ctx.strokeStyle = 'rgba(100,116,139,0.3)'; ctx.lineWidth = 2;
+          for (let sx = 1; sx <= 9; sx++) {
+            const sy = evalAt(sx).y;
+            if (sy > 0.1 && sy < yMax) { ctx.beginPath(); ctx.moveTo(toX(sx), toY(0)); ctx.lineTo(toX(sx), toY(sy)); ctx.stroke(); }
+          }
+        }
+
+        // Junction line x0 = 5
+        ctx.save();
+        ctx.strokeStyle = state.c2Flash > 0 ? `rgba(244,63,94,${0.4 + state.c2Flash * 0.6})` : 'rgba(56,189,248,0.45)';
+        ctx.setLineDash([5, 4]); ctx.lineWidth = state.c2Flash > 0 ? 3 : 1.5;
+        ctx.beginPath(); ctx.moveTo(toX(X_JOIN), pad.t); ctx.lineTo(toX(X_JOIN), pad.t + ph); ctx.stroke();
+        ctx.restore();
+
+        // Axis labels
+        ctx.fillStyle = '#64748b'; ctx.font = '10px monospace'; ctx.textAlign = 'center';
+        for (let x = 0; x <= 10; x += 2) ctx.fillText(x, toX(x), h - 7);
+        ctx.textAlign = 'right';
+        for (let y = 0; y <= 6; y += 2) ctx.fillText(y, pad.l - 6, toY(y) + 3);
+
+        // Left curve
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3; ctx.beginPath();
+        for (let i = 0; i <= 70; i++) {
+          const x = (i / 70) * 5; const y = evalL(x).y;
+          i === 0 ? ctx.moveTo(toX(x), toY(y)) : ctx.lineTo(toX(x), toY(y));
+        }
+        ctx.stroke();
+
+        // Right curve
+        const m = getMatch();
+        ctx.strokeStyle = m.ok2 ? '#10b981' : (m.ok1 ? '#8b5cf6' : (m.ok0 ? '#f59e0b' : '#f43f5e'));
+        ctx.lineWidth = 3; ctx.beginPath();
+        for (let i = 0; i <= 70; i++) {
+          const x = 5 + (i / 70) * 5;
+          const y = Math.max(yMin - 0.5, Math.min(yMax + 0.5, evalR(x).y));
+          i === 0 ? ctx.moveTo(toX(x), toY(y)) : ctx.lineTo(toX(x), toY(y));
+        }
+        ctx.stroke();
+
+        // Junction dots
+        ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(toX(5), toY(Y_L), 4.5, 0, Math.PI * 2); ctx.fill();
+        if (!m.ok0) {
+          ctx.fillStyle = '#080d1a'; ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(toX(5), toY(Math.max(yMin, Math.min(yMax, state.h))), 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+
+        // Red G-spike flash at x = 5
+        if (state.c2Flash > 0) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(244,63,94,${state.c2Flash})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(toX(5), toY(Y_L), 10 + (1 - state.c2Flash) * 38, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+
+        // Vehicle, tangent & G-vector
+        if (!state.crashed) {
+          const pt = evalAt(state.x);
+          const px = toX(state.x), py = toY(Math.max(yMin, Math.min(yMax, pt.y)));
+          const ang = Math.atan2(-pt.dy * (ph / (yMax - yMin)), pw / 10);
+
+          // Tangent line
+          const len = 1.1, dx = len / Math.sqrt(1 + pt.dy * pt.dy), dy = pt.dy * dx;
+          ctx.save(); ctx.strokeStyle = 'rgba(250,204,21,0.8)'; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.moveTo(toX(state.x - dx), toY(pt.y - dy)); ctx.lineTo(toX(state.x + dx), toY(pt.y + dy)); ctx.stroke();
+          ctx.restore();
+
+          // G-load arrow
+          const g = calcG(pt.dy, pt.d2y);
+          const vLen = Math.max(-48, Math.min(48, (g - 1) * 32));
+          if (Math.abs(vLen) > 3) {
+            ctx.save();
+            ctx.strokeStyle = (g > 2.0 || g < 0.0) ? '#f43f5e' : '#f59e0b';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.sin(ang) * vLen, py - Math.cos(ang) * vLen); ctx.stroke();
+            ctx.restore();
+          }
+
+          // Vehicle sprite
+          ctx.save(); ctx.translate(px, py); ctx.rotate(ang);
+          if (state.mode === 'plane') {
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-11, -3); ctx.lineTo(-15, -8); ctx.lineTo(-11, -8); ctx.lineTo(-6, -3); ctx.lineTo(-13, 2); ctx.lineTo(10, 3); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath(); ctx.moveTo(3, 1); ctx.lineTo(-5, 7); ctx.lineTo(-8, 6); ctx.lineTo(-3, 1); ctx.closePath(); ctx.fill();
+          } else {
+            ctx.fillStyle = '#10b981'; ctx.fillRect(-12, -9, 24, 8);
+            ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(-4, -12, 2.8, 0, Math.PI * 2); ctx.arc(4, -12, 2.8, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.arc(-6, -1, 2.6, 0, Math.PI * 2); ctx.arc(6, -1, 2.6, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Crash sparks
+        state.sparks.forEach(p => {
+          ctx.save(); ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.life > 0.5 ? '#f59e0b' : '#f43f5e';
+          ctx.beginPath(); ctx.arc(toX(p.x), toY(p.y), p.r, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      function drawSub(c, yMin, yMax, evalFn, colorR) {
+        if (!c.ctx || c.w < 10) return;
+        const { ctx, w, h } = c;
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 32, r: 12, t: 10, b: 18 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const toX = x => pad.l + (x / 10) * pw;
+        const toY = y => Math.max(pad.t, Math.min(pad.t + ph, pad.t + ph - ((y - yMin) / (yMax - yMin)) * ph));
+
+        ctx.strokeStyle = 'rgba(148,163,184,0.22)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad.l, toY(0)); ctx.lineTo(pad.l + pw, toY(0)); ctx.stroke();
+
+        ctx.save(); ctx.strokeStyle = 'rgba(56,189,248,0.35)'; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(toX(5), pad.t); ctx.lineTo(toX(5), pad.t + ph); ctx.stroke(); ctx.restore();
+
+        ctx.fillStyle = '#64748b'; ctx.font = '9px monospace'; ctx.textAlign = 'right';
+        ctx.fillText(yMax.toFixed(1), pad.l - 4, pad.t + 7);
+        ctx.fillText('0', pad.l - 4, toY(0) + 3);
+        ctx.fillText(yMin.toFixed(1), pad.l - 4, pad.t + ph);
+
+        // Left
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.2; ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const x = (i / 40) * 5; const v = evalFn(x);
+          i === 0 ? ctx.moveTo(toX(x), toY(v)) : ctx.lineTo(toX(x), toY(v));
+        }
+        ctx.stroke();
+
+        // Right
+        ctx.strokeStyle = colorR; ctx.lineWidth = 2.2; ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const x = 5 + (i / 40) * 5; const v = evalFn(x);
+          i === 0 ? ctx.moveTo(toX(x), toY(v)) : ctx.lineTo(toX(x), toY(v));
+        }
+        ctx.stroke();
+
+        // Live dot
+        const curV = evalFn(state.x);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(toX(state.x), toY(curV), 4.2, 0, Math.PI * 2); ctx.fill();
+      }
+
+      function drawD1() {
+        const ok = Math.abs(state.k - DY_L) <= TOL_DY;
+        drawSub(cvs.d1, -2.2, 2.2, x => evalAt(x).dy, ok ? '#10b981' : '#f43f5e');
+      }
+      function drawD2() {
+        const ok = Math.abs(state.a - D2Y_L) <= TOL_D2Y;
+        drawSub(cvs.d2, -1.6, 1.6, x => evalAt(x).d2y, ok ? '#10b981' : '#f59e0b');
+      }
+
+      // ---------- 8. QUIZ (EXACTLY 10 QUESTIONS) ----------
+      const QUIZ = [
+        {
+          q: 'В чём геометрический смысл первой производной y\'(x₀)?',
+          opts: ['Площадь под графиком', 'Угловой коэффициент (наклон) касательной в точке x₀', 'Высота графика над осью Ox', 'Радиус окружности кривизны'],
+          ans: 1, exp: 'Первая производная y\'(x₀) равна тангенсу угла наклона касательной к оси Ox.'
+        },
+        {
+          q: 'Что мы видим на графике, если траектория принадлежит классу C⁰, но не принадлежит C¹?',
+          opts: ['Разрыв со ступенькой', 'Идеально гладкую дугу', 'Острый угол (излом)', 'Вертикальную асимптоту'],
+          ans: 2, exp: 'Функция непрерывна (C⁰), но разрыв первой производной создаёт острый угол (излом).'
+        },
+        {
+          q: 'Какое физическое последствие возникает при переходе класса C¹ без C²?',
+          opts: ['Мгновенная телепортация', 'Резкий скачок кривизны и перегрузки — «скрытый удар»', 'Полная остановка объекта', 'Исчезновение гравитации'],
+          ans: 1, exp: 'При скачке y\'\' мгновенно меняется кривизна и центростремительное ускорение, вызывая удар перегрузки.'
+        },
+        {
+          q: 'Какой класс гладкости требует совпадения y, y\' и y\'\' в точке стыка?',
+          opts: ['Класс C⁰', 'Класс C¹', 'Класс C²', 'Ни один из них'],
+          ans: 2, exp: 'Класс C² означает непрерывность самой функции, её первой и второй производных.'
+        },
+        {
+          q: 'Что описывает вторая производная y\'\'(x) геометрически?',
+          opts: ['Направление оси Ox', 'Вогнутость/выпуклость и кривизну графика', 'Длину отрезка', 'Точку пересечения с осью Oy'],
+          ans: 1, exp: 'Знак и величина y\'\'(x) определяют направление выпуклости и крутизну изгиба кривой.'
+        },
+        {
+          q: 'Почему функция y = |x − 5| не имеет производной в точке x = 5?',
+          opts: ['Она терпит разрыв в x = 5', 'Слева производная равна −1, а справа +1 (не совпадают)', 'Она уходит в бесконечность', 'Её значение равно нулю'],
+          ans: 1, exp: 'Односторонние производные не равны (−1 ≠ +1), поэтому в точке x = 5 образуется излом.'
+        },
+        {
+          q: 'В формуле y₂(x) = h + k(x − 5) + (a/2)(x − 5)² какой параметр задаёт наклон касательной в x = 5?',
+          opts: ['Параметр h', 'Параметр k', 'Параметр a', 'Число 5'],
+          ans: 1, exp: 'Производная y₂\'(x) = k + a(x − 5), поэтому при x = 5 получаем y₂\'(5) = k.'
+        },
+        {
+          q: 'Что физически означает вертикальная ступенька (разрыв) на графике y\'\'(x)?',
+          opts: ['Плавный набор высоты', 'Резкий скачок перегрузки (ударный рывок)', 'Движение по прямой', 'Отсутствие скорости'],
+          ans: 1, exp: 'Ступенька на графике второй производной означает мгновенный скачок ускорения и перегрузки.'
+        },
+        {
+          q: 'Если H(t) — высота полёта самолёта во времени, то чем являются H\'(t) и H\'\'(t)?',
+          opts: ['Дальностью и курсом', 'Вертикальной скоростью и вертикальным ускорением', 'Массой и тягой', 'Температурой и давлением'],
+          ans: 1, exp: 'Первая производная координаты по времени — скорость, вторая — ускорение.'
+        },
+        {
+          q: 'Почему инженеры используют гладкие C²-сплайны для горок и траекторий вместо прямых + дуг окружности?',
+          opts: ['Чтобы убрать скачки кривизны и перегрузки на стыках', 'Чтобы траектория стала короче', 'Потому что окружности нельзя нарисовать', 'Чтобы увеличить резкость поворотов'],
+          ans: 0, exp: 'На стыке прямой (κ = 0) и дуги окружности (κ ≠ 0) кривизна прыгает скачком; C²-сплайны делают переход плавным.'
+        }
+      ];
+
+      const qState = { idx: 0, score: 0, answered: false };
+
+      function renderQuiz() {
+        const total = QUIZ.length;
+        const item = QUIZ[qState.idx];
+        const num = qState.idx + 1;
+
+        document.getElementById('qCard').classList.remove('hidden');
+        document.getElementById('qResult').classList.add('hidden');
+        document.getElementById('qBadge').textContent = `Вопрос ${num} из ${total}`;
+        document.getElementById('qScore').textContent = `Счёт: ${qState.score} / ${total}`;
+        document.getElementById('qProgress').style.width = `${(num / total) * 100}%`;
+        document.getElementById('qText').textContent = `${num}. ${item.q}`;
+
+        const box = document.getElementById('qOptions');
+        box.innerHTML = '';
+        const exp = document.getElementById('qExplain');
+        exp.classList.add('hidden');
+        const nextBtn = document.getElementById('qNextBtn');
+        nextBtn.classList.add('hidden');
+        nextBtn.textContent = num < total ? 'Следующий вопрос →' : 'Показать результат 🏆';
+
+        const letters = ['A', 'B', 'C', 'D'];
+        item.opts.forEach((txt, i) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'quiz-opt';
+          btn.innerHTML = `<span class="opt-letter mono">${letters[i]}</span><span>${txt}</span>`;
+          btn.onclick = () => pickAnswer(i);
+          box.appendChild(btn);
+        });
+      }
+
+      function pickAnswer(i) {
+        if (qState.answered) return;
+        qState.answered = true;
+        const item = QUIZ[qState.idx];
+        const ok = i === item.ans;
+        if (ok) qState.score++;
+        document.getElementById('qScore').textContent = `Счёт: ${qState.score} / ${QUIZ.length}`;
+
+        const btns = document.getElementById('qOptions').querySelectorAll('button');
+        btns.forEach((b, idx) => {
+          b.disabled = true;
+          if (idx === item.ans) b.classList.add('correct');
+          else if (idx === i) b.classList.add('wrong');
+          else b.classList.add('dim');
+        });
+
+        const exp = document.getElementById('qExplain');
+        exp.classList.remove('hidden');
+        exp.style.borderColor = ok ? 'rgba(16,185,129,0.45)' : 'rgba(245,158,11,0.45)';
+        exp.style.color = ok ? '#a7f3d0' : '#fde68a';
+        exp.textContent = (ok ? '✅ Верно! ' : '❌ Не совсем. ') + item.exp;
+
+        document.getElementById('qNextBtn').classList.remove('hidden');
+      }
+
+      window.nextQuestion = function () {
+        if (qState.idx + 1 < QUIZ.length) {
+          qState.idx++; qState.answered = false; renderQuiz();
+        } else {
+          document.getElementById('qCard').classList.add('hidden');
+          document.getElementById('qResult').classList.remove('hidden');
+          const s = qState.score, pct = Math.round((s / QUIZ.length) * 100);
+          document.getElementById('resScore').textContent = `${s} / 10 (${pct}%)`;
+          let em = '🛠️', tier = 'Пора потренироваться', desc = 'Покрути ползунки в симуляторе и загляни в шпаргалку — всё сразу станет кристально ясно!';
+          if (s >= 9) { em = '🏆'; tier = 'Мастер гладкости C²!'; desc = 'Идеальное понимание связи производных, графиков и физики перегрузок. Можно смело показывать преподавателю!'; }
+          else if (s >= 7) { em = '🚀'; tier = 'Отличный уровень!'; desc = 'Очень уверенный результат! Ещё пара экспериментов в симуляторе — и будет твёрдая десятка.'; }
+          else if (s >= 4) { em = '📘'; tier = 'Хорошая база'; desc = 'Основы уже схвачены! Пройди 3 челленджа в симуляторе, чтобы закрепить разницу между C¹ и C².'; }
+          document.getElementById('resEmoji').textContent = em;
+          document.getElementById('resTier').textContent = tier;
+          document.getElementById('resDesc').textContent = desc;
+        }
+      };
+
+      window.resetQuiz = function () {
+        qState.idx = 0; qState.score = 0; qState.answered = false;
+        renderQuiz();
+      };
+
+      // ---------- 9. INIT ----------
+      document.addEventListener('DOMContentLoaded', () => {
+        cvs.main.el = document.getElementById('cvMain'); cvs.main.wrap = document.getElementById('wrapMain');
+        cvs.d1.el = document.getElementById('cvD1');     cvs.d1.wrap = document.getElementById('wrapD1');
+        cvs.d2.el = document.getElementById('cvD2');     cvs.d2.wrap = document.getElementById('wrapD2');
+
+        if (typeof ResizeObserver !== 'undefined') {
+          const ro = new ResizeObserver(() => { resizeCanvases(); drawAll(); });
+          ro.observe(cvs.main.wrap); ro.observe(cvs.d1.wrap); ro.observe(cvs.d2.wrap);
+        }
+        window.addEventListener('resize', () => { resizeCanvases(); drawAll(); });
+
+        resizeCanvases();
+        syncUI();
+        updateTelemetry();
+        drawAll();
+        renderQuiz();
+      });
+    })();
+  </script>
+</body>
+</html>
